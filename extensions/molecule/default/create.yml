@@ -124,7 +124,8 @@
       community.libvirt.virt_net:
         command: facts
       until: >-
-        _networks.ansible_facts.ansible_libvirt_networks.default.dhcp_leases
+        _networks.get('ansible_facts', {}).get('ansible_libvirt_networks', {})
+          .get('default', {}).get('dhcp_leases', [])
         | selectattr('mac', 'equalto', _interfaces.network_interfaces.interface_1.mac)
         | length == 1
       retries: 10
