@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  ANSIBLE: 2.20
+  ANSIBLE: 2.22
   PYTHON: 3.14
 
 jobs:
@@ -85,9 +85,14 @@ jobs:
       - name: Update apt cache
         run: sudo apt-get update
       - name: Install libvirt and dependencies
-        run: sudo apt-get install --assume-yes cloud-image-utils libvirt-daemon-system libvirt-dev qemu-kvm virtinst
-      - name: Add user to the kvm group
-        run: sudo adduser "${USER}" kvm
+        run: sudo apt-get install --assume-yes cloud-image-utils libvirt-daemon-system libvirt-dev qemu-system-x86 virtinst
+      - name: Allow any process (incl. session libvirtd) to use /dev/kvm
+        run: |
+          set -eu
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
       - name: Add user to the libvirt group
         run: sudo adduser "${USER}" libvirt
       - name: Add user to the libvirt-qemu group
@@ -99,9 +104,9 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
       - name: molecule create
-        run: sg kvm 'sg libvirt-qemu "sg libvirt \"sg \\\"${USER}\\\" \\\"molecule create --scenario-name ${{ matrix.scenario }}\\\"\""'
+        run: sg libvirt "molecule create --scenario-name ${{ matrix.scenario }}"
       - name: molecule converge
-        run: sg kvm 'sg libvirt-qemu "sg libvirt \"sg \\\"${USER}\\\" \\\"molecule converge --scenario-name ${{ matrix.scenario }}\\\"\""'
+        run: sg libvirt "molecule converge --scenario-name ${{ matrix.scenario }}"
       - name: molecule verify
         run: molecule verify --scenario-name ${{ matrix.scenario }}
       - name: molecule destroy
